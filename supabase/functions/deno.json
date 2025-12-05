@@ -1,0 +1,6 @@
+{
+  "imports": {
+    "twilio": "npm:twilio@5.10.6",
+    "supabase": "https://esm.sh/@supabase/supabase-js@2"
+  }
+}

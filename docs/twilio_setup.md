@@ -1,121 +1,92 @@
-# Twilio Configuration Guide
+# Twilio Configuration
 
-This guide explains how to provision the Twilio resources required for Owl Logistics (Voice, Chat, and Event Streams).
+The automated `npm run setup` script handles all Twilio resource provisioning. This doc explains what it creates and how to configure manually if needed.
 
-**Recommended:** Use the automated setup script.
-**Alternative:** Configure manually using the Console steps below.
-
----
-
-## 🤖 Option 1: Automated Setup (Recommended)
-
-We have included a script that uses the Twilio API to create all necessary resources, link them together, and generate your local environment file.
-
-### 1. Configure Master Credentials
-Create a file at `scripts/.env`:
-
-```env
-# Found at https://console.twilio.com
-TWILIO_ACCOUNT_SID=AC...
-TWILIO_AUTH_TOKEN=...
-
-# Required for webhook tunneling
-NGROK_AUTHTOKEN=...
-
-# Optional: ID of a phone number you own to auto-configure
-TWILIO_PHONE_NUMBER_SID=PN...
-```
-
-### 2. Run the Script
-From the root directory:
+## Automated Setup
 
 ```bash
-npm run setup-twilio
+npm run setup +15551234567
 ```
 
-**What this does:**
-1.  Creates an **API Key** (for the Mobile SDK).
-2.  Creates a **TwiML App** (for Voice routing).
-3.  Creates a **Conversations Service** (for Chat).
-4.  Creates an **Event Stream Sink & Subscription** (for Analytics).
-5.  Generates `supabase/functions/.env` with the new SIDs.
-6.  Creates `scripts/twilio-resources.json` to track state.
+Requires `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` as environment variables.
 
----
+### What It Creates
 
-## 🖐️ Option 2: Manual Console Setup
+| Resource | SID Prefix | Purpose |
+|----------|-----------|---------|
+| API Key | SK | Token vending for Voice/Conversations/Sync SDKs |
+| TwiML App | AP | Routes outbound Voice SDK calls to webhook |
+| Conversations Service | IS | Isolated chat service per demo |
+| Sync Service | IS | Event logging (Lists) + AMD state coordination (Documents) |
+| Sync List `event-log` | -- | Stores all app/voice/AMD events |
 
-If you prefer to configure Twilio manually, follow these steps exactly.
+### What It Configures
 
-### Step 1: API Keys
-*Required for generating Access Tokens.*
+- Phone number voice URL → placeholder (updated by `npm run dev`)
+- Captures prior phone number config for teardown restoration
 
-1.  Navigate to **Account** > **API keys & tokens**.
-2.  Click **Create API key**.
-3.  **Friendly name:** `Owl Logistics App`.
-4.  **Key type:** `Standard`.
-5.  **Save** the **SID** (starts with `SK...`) and **Secret**.
+### Output
 
-### Step 2: Voice Configuration (TwiML App)
-*Required for outbound VoIP calls.*
+- `backend/.env` -- all SIDs and secrets
+- `.demo-state.json` -- prior state for teardown
 
-1.  Navigate to **Voice** > **TwiML** > **TwiML Apps**.
-2.  Click **Create new TwiML App**.
-3.  **Friendly Name:** `Owl Logistics Voice`.
-4.  **Voice Configuration:**
-    *   **Request URL:** `https://<YOUR_NGROK_URL>/functions/v1/voice-webhook` (Method: POST)
-    *   **Status Callback URL:** `https://<YOUR_NGROK_URL>/functions/v1/voice-webhook` (Method: POST)
-    *   **Status Callback Events:** Check `Initiated`, `Ringing`, `Answered`, `Completed`.
-5.  **Save** the **SID** (starts with `AP...`).
+## Manual Setup (Console)
 
-### Step 3: Conversations Configuration (Chat)
-*Required for masked messaging.*
+If you prefer to configure manually:
 
-1.  Navigate to **Conversations** > **Services**.
-2.  Click **Create new Service**.
-3.  **Friendly Name:** `Owl Logistics Chat`.
-4.  **Save** the **SID** (starts with `IS...`).
+### 1. API Key
 
-### Step 4: Event Streams
-*Required for the Compliance Report feature.*
+1. Console → Account → API keys & tokens
+2. Create Standard key, name: `owl-demo-key`
+3. Save the SID (`SK...`) and Secret
 
-1.  Navigate to **Event Streams**.
-2.  **Create a Sink:**
-    *   **Description:** `Owl Logistics Supabase`.
-    *   **Type:** `Webhook`.
-    *   **Destination:** `https://<YOUR_NGROK_URL>/functions/v1/twilio-event-stream` (Method: POST).
-3.  **Create a Subscription:**
-    *   **Sink:** Select the sink created above.
-    *   **Event Types:**
-        *   `com.twilio.voice.webhook.status-callback.call.*` (All voice status events)
-        *   `com.twilio.messaging.message.*` (All message events)
-4.  **Save**.
+### 2. TwiML App
 
-### Step 5: Phone Number Configuration
-*Connects your phone number to the services above.*
+1. Console → Voice → TwiML → TwiML Apps
+2. Create app, name: `owl-demo-app`
+3. Voice Request URL: `https://YOUR_NGROK/voice-webhook` (POST)
+4. Save the SID (`AP...`)
 
-1.  Navigate to **Phone Numbers** > **Manage** > **Active numbers**.
-2.  Click your phone number.
-3.  **Voice Configuration:**
-    *   **Configure with:** `TwiML App`.
-    *   **TwiML App:** Select `Owl Logistics Voice`.
-4.  **Messaging Configuration:**
-    *   **Configure with:** `Conversations Service` (or "Service").
-    *   **Service:** Select `Owl Logistics Chat`.
-5.  **Save**.
+### 3. Conversations Service
 
----
+1. Console → Conversations → Services
+2. Create service, name: `owl-demo-conversations`
+3. Save the SID (`IS...`)
 
-## 📝 Configuration Checklist
+### 4. Sync Service
 
-If you performed **Option 2 (Manual)**, you must manually update your `supabase/functions/.env` file with these values:
+1. Console → Sync → Services
+2. Create service, name: `owl-demo-sync`
+3. Create a Sync List with unique name `event-log` (TTL: 86400)
+4. Save the Service SID (`IS...`)
+
+Note: Sync Documents are also created at runtime for AMD voicemail coordination (auto-expire via TTL, no manual setup needed).
+
+### 5. Phone Number
+
+1. Console → Phone Numbers → your number
+2. Voice Configuration: set voice URL to your ngrok + `/voice-webhook`
+3. Clear any TwiML App SID (voice URL takes priority when no app is set)
+
+### 6. Write backend/.env
 
 ```env
-TWILIO_ACCOUNT_SID=...
-TWILIO_AUTH_TOKEN=...
-TWILIO_API_KEY=SK...
-TWILIO_API_SECRET=...
+ACCOUNT_SID=AC...
+AUTH_TOKEN=...
+API_KEY=SK...
+API_SECRET=...
 TWIML_APP_SID=AP...
-TWILIO_CONVERSATIONS_SERVICE_SID=IS...
-TWILIO_CALLER_ID=+1... (Your Twilio Phone Number)
+PROXY_NUMBER=+15551234567
+CONVERSATIONS_SERVICE_SID=IS...
+SYNC_SERVICE_SID=IS...
 ```
+
+## Teardown
+
+```bash
+npm run teardown
+```
+
+Deletes: API Key, TwiML App, Conversations Service, Sync Service, Serverless deployment.
+Restores: phone number to prior voice/SMS URLs.
+Cleans: `backend/.env`, `.demo-state.json`.

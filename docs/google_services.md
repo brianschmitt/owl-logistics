@@ -1,45 +1,62 @@
-### Step 1: Create a Firebase Project
-1.  Go to the [Firebase Console](https://console.firebase.google.com/).
-2.  Click **Add project** and name it `Owl Logistics`.
-3.  Disable Google Analytics (to keep it simple) and create the project.
+# Firebase Setup (FCM for Inbound Calls)
 
-### Step 2: Add Android App to Firebase
-1.  Click the **Android Icon** (droid logo) in the center of the project overview.
-2.  **Android package name:** Enter `com.owllogistics` (This **must** match the `namespace` or `applicationId` in your `android/app/build.gradle`).
-3.  **App nickname:** `Owl Logistics Android`.
-4.  **Debug signing certificate SHA-1:** (Optional but recommended).
-    *   To find this, run this in your project terminal:
-        ```bash
-        cd android
-        ./gradlew signingReport
-        ```
-    *   Look for `Task :app:signingReport`, find the `debug` variant, and copy the `SHA1` key.
-5.  Click **Register app**.
+The Twilio Voice SDK on Android requires Firebase Cloud Messaging (FCM) to receive incoming call invites. Without this, outbound calls work but inbound calls won't ring the device.
 
-### Step 3: Download and Replace Config
-1.  Click **Download google-services.json**.
-2.  Move this file into your project, overwriting the dummy file:
-    *   **Path:** `OwlLogistics/android/app/google-services.json`
+## Step 1: Create a Firebase Project
 
-### Step 4: Clean and Rebuild
-Since this is a build configuration change, you must rebuild the Android app.
+1. Go to the [Firebase Console](https://console.firebase.google.com/)
+2. Click **Add project**, name it `Owl Logistics`
+3. Disable Google Analytics (optional), create the project
 
-1.  Stop the Metro Bundler (`Ctrl+C`).
-2.  Run:
-    ```bash
-    cd android
-    ./gradlew clean
-    cd ..
-    npm run android
-    ```
+## Step 2: Add Android App
 
-### Step 5: Verify
-1.  Launch the app.
-2.  Log in.
-3.  Check your Metro terminal logs. You should now see:
-    `[Bootstrap] Voice Client Registered Successfully`
+1. Click the Android icon in the project overview
+2. **Package name:** `com.owllogistics` (must match `applicationId` in `app/android/app/build.gradle`)
+3. **App nickname:** `Owl Logistics Android`
+4. **Debug signing cert SHA-1** (optional):
+   ```bash
+   cd app/android && ./gradlew signingReport
+   ```
+   Find the `debug` variant SHA1.
+5. Click **Register app**
 
-### Troubleshooting
-If you still get the error after using a real file, check the **Android Emulator**:
-*   **Google Play Services:** Ensure your Emulator target is "Google APIs" or "Google Play", not AOSP. FCM requires Google Play Services.
-*   **Internet:** Ensure the emulator has internet access (try opening Chrome inside the emulator).
+## Step 3: Download Config
+
+1. Download `google-services.json`
+2. Place it at: `app/android/app/google-services.json`
+
+## Step 4: Rebuild
+
+```bash
+cd app/android && ./gradlew clean && cd ../..
+cd app && npx react-native run-android
+```
+
+## Step 5: Verify
+
+After login, check device logs:
+```bash
+adb logcat -d | grep "ReactNativeJS" | grep "Bootstrap"
+```
+
+You should see:
+```
+[Boot] Voice registered successfully
+```
+
+Instead of the FCM error:
+```
+[Boot] Voice registration failed: Fetching FCM registration token failed...
+```
+
+## Troubleshooting
+
+**Still getting FCM error?**
+- Ensure emulator/device has Google Play Services (use "Google APIs" or "Google Play" system image, not AOSP)
+- Ensure device has internet access
+- Verify `google-services.json` is in the correct location and matches your package name
+
+**Inbound calls still don't ring?**
+- The Voice SDK must successfully register (check logs above)
+- The webhook must dial `<Client>driver-1</Client>` (verify with `curl` against your voice-webhook)
+- PSTN fallback will activate after 15s timeout if SDK client is unreachable

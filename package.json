@@ -1,12 +1,17 @@
 {
+  "name": "owl-logistics",
+  "version": "0.1.0",
+  "private": true,
   "scripts": {
+    "sync-config": "node scripts/sync-config.js",
+    "predev": "npm run sync-config",
+    "setup": "node scripts/setup.js",
     "dev": "node scripts/dev.js",
-    "setup-twilio": "node scripts/twilio/setup.js"
+    "teardown": "node scripts/teardown.js",
+    "start:backend": "cd backend && npx twilio-run --port 3000",
+    "start:app": "cd app && npx react-native start"
   },
-  "devDependencies": {
-    "@ngrok/ngrok": "^1.6.0",
-    "concurrently": "^9.2.1",
-    "cross-env": "^10.1.0",
-    "wait-on": "^9.0.3"
+  "dependencies": {
+    "twilio": "^6.0.0"
   }
 }

@@ -1,0 +1,28 @@
+{
+  "name": "owl-logistics-backend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "clean": "rm -f functions/*.js",
+    "build": "npm run clean && tsc",
+    "prestart": "npm run build",
+    "start": "twilio-run --functions-folder functions",
+    "predeploy": "npm run build",
+    "deploy": "twilio-run deploy --functions-folder functions",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@twilio/runtime-handler": "2.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "twilio": "^6.0.0"
+  },
+  "devDependencies": {
+    "@twilio-labs/serverless-runtime-types": "^4.0.0",
+    "@types/jsonwebtoken": "^9.0.10",
+    "twilio-run": "^5.0.1",
+    "typescript": "~5.3.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

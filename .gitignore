@@ -74,4 +74,19 @@ yarn-error.log
 !.yarn/sdks
 !.yarn/versions
 
+# Environment & secrets
 .env
+backend/.env
+
+# Project-specific generated files
+.demo-state.json
+demo-config.json
+backend/assets/demo-config.private.json
+app/src/config/demo.json
+app/src/config/backend.json
+
+# Twilio Serverless
+backend/.twiliodeployinfo
+
+# VS Code
+.vscode/

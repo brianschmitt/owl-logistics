@@ -1,0 +1,44 @@
+{
+  "company": {
+    "name": "Owl Logistics",
+    "type": "Last-mile delivery"
+  },
+  "users": [
+    {
+      "id": "driver-1",
+      "name": "Alex Rivera",
+      "role": "driver",
+      "pin": "1234",
+      "phone": "+15551234567"
+    },
+    {
+      "id": "customer-1",
+      "name": "Jordan Chen",
+      "role": "customer",
+      "pin": "5678",
+      "phone": "+15559876543"
+    }
+  ],
+  "orders": [
+    {
+      "id": "order-1",
+      "status": "assigned",
+      "dropoff_address": "742 Evergreen Terrace, Springfield",
+      "customer_id": "customer-1",
+      "driver_id": "driver-1",
+      "delivery_type": "Standard",
+      "delivery_window_start": "2026-05-05T09:00:00Z",
+      "delivery_window_end": "2026-05-05T12:00:00Z"
+    },
+    {
+      "id": "order-2",
+      "status": "pending",
+      "dropoff_address": "123 Main St, Shelbyville",
+      "customer_id": "customer-1",
+      "driver_id": "driver-1",
+      "delivery_type": "Express",
+      "delivery_window_start": "2026-05-05T13:00:00Z",
+      "delivery_window_end": "2026-05-05T16:00:00Z"
+    }
+  ]
+}

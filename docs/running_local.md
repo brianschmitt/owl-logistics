@@ -1,149 +1,138 @@
 # Running Owl Logistics Locally
 
-This guide covers how to run the full stack (React Native App + Supabase Backend) on your local machine using Docker and the Android Emulator.
-
 ## Prerequisites
 
-Ensure you have the following installed:
+- Node.js 20+
+- ngrok (`brew install ngrok`)
+- Android Studio + physical device or emulator
+- Twilio account with a phone number
 
-1.  **Node.js** (v18+) & **Yarn**
-2.  **Docker Desktop** (Required for local Supabase)
-3.  **Supabase CLI** (`brew install supabase/tap/supabase` or `npm install -g supabase`)
-4.  **Android Studio** & **Android Emulator**
-5.  **Twilio Account** (Account SID & Auth Token)
-
----
-
-## Step 1: One-Time Configuration
-
-### 1. Install Script Dependencies
-We use local automation scripts to handle Ngrok tunnels and Twilio configuration.
+## Step 1: Install Dependencies
 
 ```bash
-cd scripts
-npm install
+npm install              # root (twilio SDK for scripts)
+cd app && npm install    # React Native app
+cd ../backend && npm install  # Twilio Functions
 cd ..
 ```
 
-### 2. Create Master Credentials File
-Create a file at `scripts/.env` to store your master credentials. The automation scripts use this to provision resources and update your backend environment automatically.
+## Step 2: Setup Twilio Resources
 
-**File:** `scripts/.env`
-```env
-# Twilio Secrets
-TWILIO_ACCOUNT_SID=AC...
-TWILIO_AUTH_TOKEN=...
-
-# Ngrok Auth (Required for tunneling)
-# Get this from https://dashboard.ngrok.com/get-started/your-authtoken
-NGROK_AUTHTOKEN=...
-
-# Optional: Existing Phone Number SID to auto-configure
-# TWILIO_PHONE_NUMBER_SID=PN...
-```
-
-### 3. Initialize Supabase
-Initialize the local database tables and auth services.
+Run the setup script with your Twilio phone number:
 
 ```bash
-npx supabase start
+npm run setup +15551234567
 ```
 
-**Copy the `ANON KEY`** from the output. You will need it for the React Native app in Step 3.
+This creates:
+- API Key + Secret
+- TwiML App
+- Conversations Service
+- Sync Service + event-log list
+- Writes `backend/.env`
 
-### 4. Seed Data
-Run the SQL migrations and seed data to create a test driver and order.
+You need `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` set as environment variables, or in `backend/.env` from a prior run.
 
-1.  Go to the local dashboard: [http://localhost:54323](http://localhost:54323).
-2.  Navigate to **SQL Editor**.
-3.  Click "New Query" and paste the contents of `supabase/seed.sql`.
-4.  **Run** the query.
+## Step 3: Configure Demo Data
 
----
+Copy the example and fill in real phone numbers:
 
-## Step 2: Start the Development Environment
+```bash
+cp demo-config.example.json demo-config.json
+```
 
-We have consolidated Supabase Functions, Ngrok Tunneling, Twilio URL Updates, and the Metro Bundler into a single command.
+Edit `demo-config.json`:
 
-**Run this from the root directory:**
+```json
+{
+  "users": [
+    { "id": "driver-1", "name": "Alex", "role": "driver", "pin": "1234", "phone": "+1YOURPHONE" },
+    { "id": "customer-1", "name": "Jordan", "role": "customer", "pin": "5678", "phone": "+1OTHERPHONE" }
+  ],
+  "orders": [
+    { "id": "order-1", "status": "assigned", "dropoff_address": "742 Evergreen Terrace", "customer_id": "customer-1", "driver_id": "driver-1" }
+  ]
+}
+```
+
+`demo-config.json` is gitignored since it contains real phone numbers.
+
+## Step 4: Start Development
 
 ```bash
 npm run dev
 ```
 
-**What this command does automatically:**
-1.  Checks if Supabase Docker is running.
-2.  Starts a persistent **Ngrok** tunnel on port 54321.
-3.  **Updates Twilio:**
-    *   Sets the TwiML App Voice URL to the new Ngrok URL.
-    *   Sets the Event Stream Sink URL to the new Ngrok URL.
-    *   Configures Status Callbacks.
-4.  **Updates Local Config:** Generates `supabase/functions/.env` with the correct URLs and Keys.
-5.  Starts **Supabase Edge Functions**.
-6.  Starts **Metro Bundler**.
-7.  Builds and launches the **Android App**.
+This:
+1. Syncs demo-config to app + backend
+2. Starts ngrok tunnel on port 3000
+3. Writes ngrok URL to `app/src/config/backend.json`
+4. Updates TwiML App + phone number to ngrok URL
+5. Starts Twilio Functions backend on port 3000
 
----
+## Step 5: Run the App
 
-## Step 3: Client Setup (React Native)
+In a separate terminal:
 
-### 1. Configure Client Connection
-Open `app/src/utils/supabaseClient.ts` and ensure it points to the Android Emulator's special localhost IP (`10.0.2.2`).
-
-```typescript
-import { createClient } from '@supabase/supabase-js';
-import { Platform } from 'react-native';
-import Config from "react-native-config";
-
-const supabaseUrl = Platform.select({
-  android: 'http://10.0.2.2:54321', // Special IP for Android Emulator
-  ios: 'http://127.0.0.1:54321',
-});
-
-// Use the ANON KEY from Step 1.3
-const supabaseAnonKey = 'eyJhbG...';
-
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
-```
-
-### 2. Install Dependencies
 ```bash
-cd app
-yarn install
+cd app && npx react-native run-android --no-packager
 ```
 
-*(Note: The `npm run dev` command in Step 2 tries to launch the app, but if you haven't installed dependencies inside `app/` yet, you should do that first).*
+Or if Metro is already running:
 
----
+```bash
+cd app && npx react-native run-android
+```
 
-## Step 4: Verification Workflow
+## Step 6: Verify
 
-1.  **Login:** Log in with the seed credentials (e.g., `driver1@owllogistics.com` / `password1!`).
-2.  **Delivery List:** You should see 2 assigned orders.
-3.  **Delivery Details:** Click an order.
-4.  **Voice Test:**
-    *   Click **"Call Customer"**.
-    *   Watch the terminal where `npm run dev` is running. You should see logs like `[FUNCTIONS] Preflight test successful` or `[FUNCTIONS] Voice Webhook: From=...`.
-    *   **TTY Mode:** Toggle the switch to test G.711 codec forcing (logs will show `PCMU`).
-5.  **Chat Test:**
-    *   Click **"Message"**.
-    *   Type "Hello".
-    *   Watch terminal for `[FUNCTIONS] Customer added successfully`.
+1. Login with driver PIN (default: `1234`) -- this authenticates against the backend and issues a JWT
+2. You should see assigned orders (with delivery type and company name)
+3. Tap an order -- preflight check runs automatically on screen mount
+4. Call or Message customer
+5. Check `npm run dev` terminal for webhook logs (AMD events, call status, etc.)
 
----
+## Backend URL Configuration
+
+`npm run dev` writes the ngrok tunnel URL to `app/src/config/backend.json`. The app reads this at startup -- no manual IP configuration needed. If you're running the backend without `npm run dev`, create this file manually:
+
+```json
+{ "url": "http://10.0.2.2:3000" }
+```
+
+Use `10.0.2.2` for Android emulator, or your Mac's LAN IP for a physical device.
+
+## Stopping
+
+Press `Ctrl+C` in the `npm run dev` terminal. This automatically restores the TwiML App and phone number to their prior configuration.
 
 ## Troubleshooting
 
 **App crashes on launch?**
-*   Check `adb logcat *:S AndroidRuntime:E`.
-*   Ensure `google-services.json` exists in `app/android/app/` (Required for Firebase/Android build).
+- Check `adb logcat -d | grep ReactNativeJS`
+- Ensure `google-services.json` exists in `app/android/app/` (see `docs/google_services.md`)
 
-**"Ngrok error: 4018"?**
-*   Your `NGROK_AUTHTOKEN` in `scripts/.env` is missing or invalid.
+**Calls show "Application Error"?**
+- Check ngrok is running: `curl http://127.0.0.1:4040/api/tunnels`
+- Verify TwiML App URL matches: check Twilio Console or run setup again
 
-**Calls fail with "Busy"?**
-*   If using a Trial Account, ensure the customer number in `supabase/seed.sql` is a **Verified Caller ID**.
-*   Check that your Twilio Phone Number (Caller ID) has Geo Permissions enabled for the region you are dialing.
+**Chat spinner forever?**
+- Backend must be running (`npm run dev`)
+- Check that Conversations Service SID is in `backend/.env`
 
-**Chat says "Forbidden"?**
-*   The `TWILIO_CONVERSATIONS_SERVICE_SID` might be missing. Run `npm run dev` again to force a re-sync of the `.env` file.
+**"Busy" on inbound calls?**
+- Don't call from the same phone that's receiving the PSTN fallback
+- Ensure phone number voice URL points to current ngrok URL
+
+**Voice registration fails (FCM)?**
+- Expected without Firebase configured. Outbound calls still work.
+- See `docs/google_services.md` to enable inbound calls.
+
+**401 Unauthorized on API calls?**
+- Login must succeed against the backend (not just local config). Ensure `npm run dev` is running.
+- JWT expires after 24h -- log out and back in to refresh.
+
+**AMD/voicemail not triggering?**
+- AMD only activates on outbound VoIP calls (driver calling customer via app).
+- Customer must be a real phone number (not a VoIP client) for AMD to detect machines.
+- Check event log for `amd-result` events to see what AMD detected.
